@@ -55,7 +55,8 @@ fun Home(nav: NavController) {
         RoutineRow("☀️", "Routine matinale", "Terminée ✓") {}
         RoutineRow("🏋️", "Sport", "2/5") { nav.navigate("guided") }
         RoutineRow("🌙", "Skincare du soir", "$done/${skincare.size}") { nav.navigate("checklist") }
-        GradientButton("＋  Créer une routine") { nav.navigate("checklist") }
+        Store.routines.forEach { RoutineRow(it.icon, it.name, "${it.blocks.size} blocs") {} }
+        GradientButton("＋  Créer une routine") { nav.navigate("create") }
     }
 }
 
@@ -158,7 +159,7 @@ fun Calendar() {
         Glass {
             Text("${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
-            Row { "LMMJVSD".forEach { Text("$it", Modifier.weight(1f), textAlign = TextAlign.Center, modifier = Modifier.alpha(.6f)) } }
+            Row { "LMMJVSD".forEach { Text("$it", modifier = Modifier.weight(1f).alpha(.6f), textAlign = TextAlign.Center) } }
             val cells = List(offset) { 0 } + (1..ym.lengthOfMonth()).toList()
             cells.chunked(7).forEach { week ->
                 Row(Modifier.padding(vertical = 3.dp)) {

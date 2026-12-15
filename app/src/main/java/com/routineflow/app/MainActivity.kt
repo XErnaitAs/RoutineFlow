@@ -58,6 +58,8 @@ fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
                 composable("settings") { Settings(mode, onMode) }
                 composable("checklist") { Checklist(nav) }
                 composable("guided") { Guided(nav) }
+                composable("create") { Create(nav) }
+                composable("editor/{cat}") { e -> Editor(nav, e.arguments?.getString("cat") ?: "Autres") }
             }
         }
     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,7 +49,7 @@ fun Home(nav: NavController, name: String) {
         Appear(0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("$hello,", fontSize = 18.sp, modifier = Modifier.alpha(.78f))
+                    Text("$hello,", fontSize = 18.sp, modifier = Modifier.alpha(.7f))
                     Text(name.ifBlank { "toi" }, fontSize = 40.sp, fontWeight = FontWeight.Light)
                 }
                 Box(
@@ -59,6 +60,12 @@ fun Home(nav: NavController, name: String) {
         }
         Appear(1) { Text(phrase, fontSize = 15.sp, modifier = Modifier.alpha(.88f)) }
         Appear(2) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("🔥 ${Store.streak()} jours")
+                Pill("✅ ${Store.history[Store.today()] ?: 0} aujourd'hui")
+            }
+        }
+        Appear(3) {
             Glass(onClick = { nav.navigate("checklist") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -70,16 +77,28 @@ fun Home(nav: NavController, name: String) {
                 }
             }
         }
-        Appear(3) { Text("Tes routines", style = MaterialTheme.typography.titleMedium) }
-        val rows = listOf(
-            Triple("☀️", "Routine matinale", "Terminée ✓") to {},
-            Triple("🏋️", "Sport", "2 sur 5") to { nav.navigate("guided") },
-            Triple("🌙", "Skincare du soir", "$done sur ${skincare.size}") to { nav.navigate("checklist") }
-        ) + Store.routines.map { Triple(it.icon, it.name, "${it.blocks.size} blocs") to {} }
-        rows.forEachIndexed { i, (t, click) ->
-            Appear(4 + i) { RoutineRow(t.first, t.second, t.third, click) }
+        Appear(4) { WaterCard() }
+        Appear(5) { MoodCard() }
+        Appear(6) {
+            Glass(onClick = { nav.navigate("focus") }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("⏱️", fontSize = 30.sp); Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Mode focus", fontWeight = FontWeight.SemiBold)
+                        Text("Minuteur de concentration", fontSize = 12.sp, modifier = Modifier.alpha(.78f))
+                    }
+                }
+            }
         }
-        Appear(5 + rows.size) { GradientButton("＋  Nouvelle routine") { nav.navigate("create") } }
+        Appear(7) { Text("Tes routines", style = MaterialTheme.typography.titleMedium) }
+        val rows = listOf(
+            Triple("🌙", "Skincare du soir", "$done sur ${skincare.size}") to { nav.navigate("checklist") },
+            Triple("🧴", "Skincare guidé", "avec minuteur") to { nav.navigate("guided") }
+        ) + Store.routines.mapIndexed { i, r -> Triple(r.icon, r.name, "${r.blocks.size} tâches") to { nav.navigate("run/$i") } }
+        rows.forEachIndexed { i, (t, click) ->
+            Appear(8 + i) { RoutineRow(t.first, t.second, t.third, click) }
+        }
+        Appear(9 + rows.size) { GradientButton("＋  Nouvelle routine") { nav.navigate("create") } }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -327,11 +346,11 @@ fun Stats() {
                     Text("🔥", fontSize = 34.sp)
                     Spacer(Modifier.width(14.dp))
                     Column {
-                        Text("5 jours d'affilée", fontWeight = FontWeight.SemiBold)
-                        Text("Ton record : 9 jours", fontSize = 12.sp, modifier = Modifier.alpha(.78f))
+                        Text("${Store.streak()} jours d'affilée", fontWeight = FontWeight.SemiBold)
+                        Text("Les 7 derniers jours", fontSize = 12.sp, modifier = Modifier.alpha(.78f))
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(true, true, true, true, true, false, false).forEach { on ->
+                            (6 downTo 0).map { d -> (Store.history[LocalDate.now().minusDays(d.toLong()).toString()] ?: 0) > 0 }.forEach { on ->
                                 Box(Modifier.size(12.dp).clip(CircleShape).background(if (on) Cyan else MaterialTheme.colorScheme.onBackground.copy(.15f)))
                             }
                         }
@@ -345,6 +364,7 @@ fun Stats() {
                 cats.forEach { (n, p) -> Spacer(Modifier.height(14.dp)); CatBar(n, p) }
             }
         }
+        Appear(7) { Badges() }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -354,6 +374,8 @@ fun Settings(prefs: Prefs) {
     var sound by remember { mutableStateOf(true) }
     var haptics by remember { mutableStateOf(true) }
     var reduce by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var confirm by remember { mutableStateOf(false) }
     Screen {
         Text("Réglages", fontSize = 34.sp, fontWeight = FontWeight.Light)
         Glass {
@@ -377,6 +399,15 @@ fun Settings(prefs: Prefs) {
             SwitchRow("Sons", sound) { sound = it }
             SwitchRow("Vibrations", haptics) { haptics = it }
             SwitchRow("Réduire les animations", reduce) { reduce = it }
+        }
+        Glass {
+            Text("Mes données", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(12.dp))
+            GradientButton("Exporter mes routines") { exportRoutines(ctx) }
+            Spacer(Modifier.height(10.dp))
+            Chip(if (confirm) "Confirmer : tout effacer ?" else "Tout réinitialiser", confirm, Modifier.fillMaxWidth()) {
+                if (confirm) { Store.reset(); confirm = false } else confirm = true
+            }
         }
         Text("RoutineFlow 1.0 · gratuit, open source, hors ligne", fontSize = 12.sp, modifier = Modifier.alpha(.7f).fillMaxWidth(), textAlign = TextAlign.Center)
     }

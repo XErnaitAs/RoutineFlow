@@ -4,16 +4,26 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.*
 
 class MainActivity : ComponentActivity() {
@@ -35,23 +45,22 @@ fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
     val nav = rememberNavController()
     val tabs = listOf(
         Tab("home", "Accueil", Icons.Rounded.Home), Tab("calendar", "Calendrier", Icons.Rounded.CalendarMonth),
-        Tab("stats", "Stats", Icons.Rounded.BarChart), Tab("settings", "Paramètres", Icons.Rounded.Settings)
+        Tab("stats", "Stats", Icons.Rounded.BarChart), Tab("settings", "Réglages", Icons.Rounded.Settings)
     )
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     AppBackground {
         Scaffold(containerColor = Color.Transparent, bottomBar = {
-            if (tabs.any { it.route == route }) NavigationBar(containerColor = Color.White.copy(.08f)) {
-                tabs.forEach { t ->
-                    NavigationBarItem(
-                        selected = route == t.route,
-                        onClick = { nav.navigate(t.route) { popUpTo("home"); launchSingleTop = true } },
-                        icon = { Icon(t.icon, t.label) }, label = { Text(t.label) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Violet.copy(.35f))
-                    )
-                }
+            AnimatedVisibility(tabs.any { it.route == route }, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+                FloatingBar(tabs, route) { nav.navigate(it) { popUpTo("home"); launchSingleTop = true } }
             }
         }) { pad ->
-            NavHost(nav, "home", Modifier.padding(pad)) {
+            NavHost(
+                nav, "home", Modifier.padding(pad),
+                enterTransition = { fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 10 } },
+                exitTransition = { fadeOut(tween(200)) },
+                popEnterTransition = { fadeIn(tween(300)) },
+                popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(300)) { it / 10 } }
+            ) {
                 composable("home") { Home(nav) }
                 composable("calendar") { Calendar() }
                 composable("stats") { Stats() }
@@ -60,6 +69,31 @@ fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
                 composable("guided") { Guided(nav) }
                 composable("create") { Create(nav) }
                 composable("editor/{cat}") { e -> Editor(nav, e.arguments?.getString("cat") ?: "Autres") }
+            }
+        }
+    }
+}
+
+/** Barre de navigation flottante en verre ; l'onglet actif se déploie avec son nom. */
+@Composable
+private fun FloatingBar(tabs: List<Tab>, route: String?, onSelect: (String) -> Unit) {
+    val d = isDark()
+    val shape = RoundedCornerShape(32.dp)
+    Row(
+        Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth()
+            .clip(shape).background(Color.White.copy(if (d) .12f else .65f))
+            .border(1.dp, Color.White.copy(if (d) .3f else .9f), shape).padding(6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
+    ) {
+        tabs.forEach { t ->
+            val sel = route == t.route
+            val bg by animateColorAsState(if (sel) Violet.copy(.5f) else Color.Transparent, label = "tab")
+            Row(
+                Modifier.clip(CircleShape).background(bg).press { onSelect(t.route) }.padding(horizontal = 16.dp, vertical = 11.dp).animateContentSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(t.icon, t.label, Modifier.alpha(if (sel) 1f else .6f), tint = if (sel) Color.White else MaterialTheme.colorScheme.onBackground)
+                if (sel) Text(t.label, Modifier.padding(start = 6.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

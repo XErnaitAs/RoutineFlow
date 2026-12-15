@@ -48,7 +48,7 @@ fun Home(nav: NavController, name: String) {
         Appear(0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("$hello,", fontSize = 18.sp, modifier = Modifier.alpha(.6f))
+                    Text("$hello,", fontSize = 18.sp, modifier = Modifier.alpha(.78f))
                     Text(name.ifBlank { "toi" }, fontSize = 40.sp, fontWeight = FontWeight.Light)
                 }
                 Box(
@@ -57,14 +57,14 @@ fun Home(nav: NavController, name: String) {
                 ) { Text(name.take(1).uppercase().ifBlank { "·" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
-        Appear(1) { Text(phrase, fontSize = 15.sp, modifier = Modifier.alpha(.7f)) }
+        Appear(1) { Text(phrase, fontSize = 15.sp, modifier = Modifier.alpha(.88f)) }
         Appear(2) {
             Glass(onClick = { nav.navigate("checklist") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Ta progression", modifier = Modifier.alpha(.7f))
+                        Text("Ta progression", modifier = Modifier.alpha(.88f))
                         Text("$pct%", fontSize = 48.sp, fontWeight = FontWeight.Light)
-                        Text(if (left == 0) "Tout est fait 🎉" else "$left à faire", modifier = Modifier.alpha(.7f))
+                        Text(if (left == 0) "Tout est fait 🎉" else "$left à faire", modifier = Modifier.alpha(.88f))
                     }
                     Ring(p, 104.dp)
                 }
@@ -94,7 +94,7 @@ fun RoutineRow(icon: String, name: String, sub: String, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, fontWeight = FontWeight.SemiBold)
-                Text(sub, fontSize = 12.sp, modifier = Modifier.alpha(.6f))
+                Text(sub, fontSize = 12.sp, modifier = Modifier.alpha(.78f))
             }
             Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Cyan))), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
@@ -111,7 +111,7 @@ fun Checklist(nav: NavController) {
     Screen {
         Header("Routine skincare", nav)
         Glass {
-            Text("$done / ${skincare.size} tâches · ~${skincare.sumOf { it.min }} min", modifier = Modifier.alpha(.7f))
+            Text("$done / ${skincare.size} tâches · ~${skincare.sumOf { it.min }} min", modifier = Modifier.alpha(.88f))
             Spacer(Modifier.height(12.dp))
             LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape), color = Cyan, trackColor = Color.White.copy(.15f))
         }
@@ -129,7 +129,7 @@ fun Checklist(nav: NavController) {
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.alpha(a)) {
                             Text(t.name, fontWeight = FontWeight.Medium, textDecoration = if (t.done) TextDecoration.LineThrough else null)
-                            Text("${t.icon} ${t.min} min", fontSize = 12.sp, modifier = Modifier.alpha(.7f))
+                            Text("${t.icon} ${t.min} min", fontSize = 12.sp, modifier = Modifier.alpha(.88f))
                         }
                     }
                 }
@@ -157,7 +157,7 @@ fun Guided(nav: NavController) {
     fun go(n: Int) { i = n.coerceIn(0, skincare.lastIndex); left = skincare[i].min * 60 }
     Screen {
         Header("En cours", nav)
-        Text("Étape ${i + 1} sur ${skincare.size}", Modifier.fillMaxWidth().alpha(.7f), textAlign = TextAlign.Center)
+        Text("Étape ${i + 1} sur ${skincare.size}", Modifier.fillMaxWidth().alpha(.88f), textAlign = TextAlign.Center)
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             Ring(left / total.toFloat(), 280.dp, 14.dp)
             AnimatedContent(i, label = "step") { k ->
@@ -190,7 +190,7 @@ fun Header(title: String, nav: NavController) {
 
 @Composable
 fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) Violet.copy(.55f) else Color.White.copy(.1f), label = "chip")
+    val bg by animateColorAsState(if (selected) Violet.copy(.55f) else MaterialTheme.colorScheme.onBackground.copy(.12f), label = "chip")
     Box(modifier.press(onClick).clip(CircleShape).background(bg).padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Text(text, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
@@ -206,7 +206,7 @@ fun Calendar() {
         Glass {
             Text("${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
-            Row { "LMMJVSD".forEach { Text("$it", modifier = Modifier.weight(1f).alpha(.6f), textAlign = TextAlign.Center) } }
+            Row { "LMMJVSD".forEach { Text("$it", modifier = Modifier.weight(1f).alpha(.78f), textAlign = TextAlign.Center) } }
             val cells = List(offset) { 0 } + (1..ym.lengthOfMonth()).toList()
             cells.chunked(7).forEach { week ->
                 Row(Modifier.padding(vertical = 2.dp)) {
@@ -233,45 +233,119 @@ fun Calendar() {
     }
 }
 
+class StatSet(val bars: List<Int>, val labels: List<String>, val rate: Int, val trend: Int, val routines: String, val tasks: String, val time: String)
+
+val statSets = listOf(
+    StatSet(listOf(40, 55, 90, 60, 95, 45, 85), listOf("L", "M", "M", "J", "V", "S", "D"), 87, 12, "5", "32", "4h20"),
+    StatSet(listOf(70, 82, 65, 90, 78), listOf("S1", "S2", "S3", "S4", "S5"), 79, 5, "21", "134", "17h"),
+    StatSet(listOf(50, 60, 70, 65, 80, 75, 85, 90, 70, 78, 82, 88), listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"), 84, 9, "240", "1580", "96h")
+)
+val cats = listOf("🧴 Skincare" to 82, "🏋️ Sport" to 68, "🏠 Ménage" to 54, "🪷 Bien-être" to 91)
+
+@Composable
+fun CatBar(label: String, pct: Int) {
+    val f by animateFloatAsState(pct / 100f, tween(800), label = "cat")
+    Column {
+        Row { Text(label, Modifier.weight(1f)); Text("$pct%", fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(.12f))) {
+            Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(Violet, Cyan))))
+        }
+    }
+}
+
 @Composable
 fun Stats() {
     var tab by remember { mutableIntStateOf(0) }
-    val sets = listOf(
-        listOf(.4f, .5f, .9f, .6f, .95f, .45f, .85f), listOf(.6f, .7f, .5f, .9f, .8f, .65f, .75f), listOf(.5f, .6f, .7f, .65f, .8f, .9f, .95f)
-    )
-    val labels = listOf(listOf("L", "M", "M", "J", "V", "S", "D"), listOf("S1", "S2", "S3", "S4", "S5", "S6", "S7"), listOf("J", "F", "M", "A", "M", "J", "J"))
-    val rates = listOf(87, 79, 84)
-    val pct by animateIntAsState(rates[tab], tween(800), label = "pct")
+    var sel by remember { mutableIntStateOf(-1) }
+    val s = statSets[tab]
+    val best = s.bars.indexOf(s.bars.max())
+    val cur = if (sel in s.bars.indices) sel else best
+    val pct by animateIntAsState(s.rate, tween(800), label = "pct")
     Screen {
-        Text("Statistiques", fontSize = 34.sp, fontWeight = FontWeight.Light)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Semaine", "Mois", "Année").forEachIndexed { k, n -> Chip(n, tab == k, Modifier.weight(1f)) { tab = k } }
+        Appear(0) {
+            Column {
+                Text("Statistiques", fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text("Ta progression en un coup d'œil", modifier = Modifier.alpha(.78f))
+            }
         }
-        Glass {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Ring(rates[tab] / 100f, 180.dp, 16.dp)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$pct%", fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                    Text("Réussite", fontSize = 12.sp, modifier = Modifier.alpha(.7f))
+        Appear(1) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Semaine", "Mois", "Année").forEachIndexed { k, n -> Chip(n, tab == k, Modifier.weight(1f)) { tab = k; sel = -1 } }
+            }
+        }
+        Appear(2) {
+            Glass {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Taux de réussite", modifier = Modifier.alpha(.78f))
+                        Text("$pct%", fontSize = 48.sp, fontWeight = FontWeight.Light)
+                        Text("▲ +${s.trend}% vs période précédente", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Ring(s.rate / 100f, 110.dp, 12.dp)
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("Routines" to "5", "Tâches" to "32", "Temps" to "4h20").forEach { (l, v) ->
-                Glass(Modifier.weight(1f)) { Text(l, fontSize = 12.sp, modifier = Modifier.alpha(.7f)); Text(v, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
-            }
-        }
-        Glass {
-            Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                sets[tab].forEachIndexed { k, v ->
-                    val h by animateFloatAsState(v, spring(0.7f, 120f), label = "bar")
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom, modifier = Modifier.fillMaxHeight()) {
-                        Box(Modifier.width(20.dp).fillMaxHeight(h * .8f).clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Cyan, Violet))))
-                        Text(labels[tab][k], fontSize = 11.sp, modifier = Modifier.alpha(.6f))
+        Appear(3) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(Triple("🔁", "Routines", s.routines), Triple("✅", "Tâches", s.tasks), Triple("⏱️", "Temps", s.time)).forEach { (i, l, v) ->
+                    Glass(Modifier.weight(1f)) {
+                        Text(i, fontSize = 20.sp)
+                        Text(v, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(l, fontSize = 12.sp, modifier = Modifier.alpha(.78f))
                     }
                 }
             }
         }
+        Appear(4) {
+            Glass {
+                Text("Activité", fontWeight = FontWeight.SemiBold)
+                Text("${s.labels[cur]} · ${s.bars[cur]}%" + if (cur == best) " · meilleur" else "", fontSize = 13.sp, modifier = Modifier.alpha(.78f))
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    s.bars.forEachIndexed { k, v ->
+                        val h by animateFloatAsState(v / 100f, spring(0.7f, 120f), label = "bar")
+                        val on = k == cur
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().press { sel = k },
+                            verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(if (on) "$v" else "", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Box(
+                                Modifier.fillMaxWidth(.65f).fillMaxHeight(h * .72f).clip(RoundedCornerShape(10.dp))
+                                    .background(Brush.verticalGradient(if (on) listOf(Cyan, Violet) else listOf(Cyan.copy(.35f), Violet.copy(.35f))))
+                            )
+                            Text(s.labels[k], fontSize = 11.sp, modifier = Modifier.alpha(.85f))
+                        }
+                    }
+                }
+            }
+        }
+        Appear(5) {
+            Glass {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔥", fontSize = 34.sp)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("5 jours d'affilée", fontWeight = FontWeight.SemiBold)
+                        Text("Ton record : 9 jours", fontSize = 12.sp, modifier = Modifier.alpha(.78f))
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(true, true, true, true, true, false, false).forEach { on ->
+                                Box(Modifier.size(12.dp).clip(CircleShape).background(if (on) Cyan else MaterialTheme.colorScheme.onBackground.copy(.15f)))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Appear(6) {
+            Glass {
+                Text("Par catégorie", fontWeight = FontWeight.SemiBold)
+                cats.forEach { (n, p) -> Spacer(Modifier.height(14.dp)); CatBar(n, p) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -304,7 +378,7 @@ fun Settings(prefs: Prefs) {
             SwitchRow("Vibrations", haptics) { haptics = it }
             SwitchRow("Réduire les animations", reduce) { reduce = it }
         }
-        Text("RoutineFlow 1.0 · gratuit, open source, hors ligne", fontSize = 12.sp, modifier = Modifier.alpha(.5f).fillMaxWidth(), textAlign = TextAlign.Center)
+        Text("RoutineFlow 1.0 · gratuit, open source, hors ligne", fontSize = 12.sp, modifier = Modifier.alpha(.7f).fillMaxWidth(), textAlign = TextAlign.Center)
     }
 }
 

@@ -51,7 +51,7 @@ fun AppRoot(prefs: Prefs) {
     )
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     AppBackground {
-        Scaffold(containerColor = Color.Transparent, bottomBar = {
+        Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, bottomBar = {
             AnimatedVisibility(tabs.any { it.route == route }, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
                 FloatingBar(tabs, route) { nav.navigate(it) { popUpTo("home"); launchSingleTop = true } }
             }
@@ -95,7 +95,7 @@ private fun FloatingBar(tabs: List<NavTab>, route: String?, onSelect: (String) -
                 Modifier.clip(CircleShape).background(bg).press { onSelect(t.route) }.padding(horizontal = 16.dp, vertical = 11.dp).animateContentSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(t.icon, t.label, Modifier.alpha(if (sel) 1f else .6f), tint = if (sel) Color.White else MaterialTheme.colorScheme.onBackground)
+                Icon(t.icon, t.label, Modifier.alpha(if (sel) 1f else .8f), tint = if (sel) Color.White else MaterialTheme.colorScheme.onBackground)
                 if (sel) Text(t.label, Modifier.padding(start = 6.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }

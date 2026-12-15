@@ -38,14 +38,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class NavTab(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
 fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
     val nav = rememberNavController()
     val tabs = listOf(
-        Tab("home", "Accueil", Icons.Rounded.Home), Tab("calendar", "Calendrier", Icons.Rounded.CalendarMonth),
-        Tab("stats", "Stats", Icons.Rounded.BarChart), Tab("settings", "Réglages", Icons.Rounded.Settings)
+        NavTab("home", "Accueil", Icons.Rounded.Home), NavTab("calendar", "Calendrier", Icons.Rounded.CalendarMonth),
+        NavTab("stats", "Stats", Icons.Rounded.BarChart), NavTab("settings", "Réglages", Icons.Rounded.Settings)
     )
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     AppBackground {
@@ -76,7 +76,7 @@ fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
 
 /** Barre de navigation flottante en verre ; l'onglet actif se déploie avec son nom. */
 @Composable
-private fun FloatingBar(tabs: List<Tab>, route: String?, onSelect: (String) -> Unit) {
+private fun FloatingBar(tabs: List<NavTab>, route: String?, onSelect: (String) -> Unit) {
     val d = isDark()
     val shape = RoundedCornerShape(32.dp)
     Row(

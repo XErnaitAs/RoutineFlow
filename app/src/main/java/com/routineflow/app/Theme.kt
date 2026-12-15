@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-val Violet = Color(0xFF8B7CF6)
+var Violet by mutableStateOf(Color(0xFF8B7CF6))
 val Cyan = Color(0xFF5CE1E6)
 val Pink = Color(0xFFF9A8D4)
 

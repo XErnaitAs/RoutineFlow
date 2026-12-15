@@ -114,7 +114,7 @@ fun Checklist(nav: NavController) {
                 Glass(onClick = { t.done = !t.done; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(30.dp).clip(CircleShape).background(bg).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
-                            AnimatedVisibility(t.done, enter = scaleIn(spring(0.4f)) + fadeIn()) {
+                            androidx.compose.animation.AnimatedVisibility(t.done, enter = scaleIn(spring(0.4f)) + fadeIn()) {
                                 Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
                             }
                         }

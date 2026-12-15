@@ -37,41 +37,49 @@ val skincare = listOf(
 )
 
 @Composable
-fun Home(nav: NavController) {
+fun Home(nav: NavController, name: String) {
     val done = skincare.count { it.done }
     val left = skincare.size - done
     val p = done / skincare.size.toFloat()
     val pct by animateIntAsState((p * 100).toInt(), tween(900), label = "pct")
     val hello = if (LocalTime.now().hour < 18) "Bonjour" else "Bonsoir"
+    val phrase = phrases[LocalDate.now().dayOfWeek.value - 1]
     Screen {
         Appear(0) {
-            Column {
-                Text("RoutineFlow", fontSize = 14.sp, modifier = Modifier.alpha(.6f))
-                Text("$hello 👋", fontSize = 38.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("$hello,", fontSize = 18.sp, modifier = Modifier.alpha(.6f))
+                    Text(name.ifBlank { "toi" }, fontSize = 40.sp, fontWeight = FontWeight.Light)
+                }
+                Box(
+                    Modifier.size(52.dp).press { nav.navigate("settings") }.clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Pink))),
+                    contentAlignment = Alignment.Center
+                ) { Text(name.take(1).uppercase().ifBlank { "·" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
-        Appear(1) {
+        Appear(1) { Text(phrase, fontSize = 15.sp, modifier = Modifier.alpha(.7f)) }
+        Appear(2) {
             Glass(onClick = { nav.navigate("checklist") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Aujourd'hui", modifier = Modifier.alpha(.7f))
-                        Text("$pct%", fontSize = 46.sp, fontWeight = FontWeight.Bold)
+                        Text("Ta progression", modifier = Modifier.alpha(.7f))
+                        Text("$pct%", fontSize = 48.sp, fontWeight = FontWeight.Light)
                         Text(if (left == 0) "Tout est fait 🎉" else "$left à faire", modifier = Modifier.alpha(.7f))
                     }
                     Ring(p, 104.dp)
                 }
             }
         }
-        Appear(2) { Text("Mes routines", style = MaterialTheme.typography.titleMedium) }
+        Appear(3) { Text("Tes routines", style = MaterialTheme.typography.titleMedium) }
         val rows = listOf(
             Triple("☀️", "Routine matinale", "Terminée ✓") to {},
             Triple("🏋️", "Sport", "2 sur 5") to { nav.navigate("guided") },
             Triple("🌙", "Skincare du soir", "$done sur ${skincare.size}") to { nav.navigate("checklist") }
         ) + Store.routines.map { Triple(it.icon, it.name, "${it.blocks.size} blocs") to {} }
         rows.forEachIndexed { i, (t, click) ->
-            Appear(3 + i) { RoutineRow(t.first, t.second, t.third, click) }
+            Appear(4 + i) { RoutineRow(t.first, t.second, t.third, click) }
         }
-        Appear(4 + rows.size) { GradientButton("＋  Nouvelle routine") { nav.navigate("create") } }
+        Appear(5 + rows.size) { GradientButton("＋  Nouvelle routine") { nav.navigate("create") } }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -194,7 +202,7 @@ fun Calendar() {
     val offset = ym.atDay(1).dayOfWeek.value - 1
     var sel by remember { mutableIntStateOf(today) }
     Screen {
-        Text("Calendrier", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Calendrier", fontSize = 34.sp, fontWeight = FontWeight.Light)
         Glass {
             Text("${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
@@ -235,7 +243,7 @@ fun Stats() {
     val rates = listOf(87, 79, 84)
     val pct by animateIntAsState(rates[tab], tween(800), label = "pct")
     Screen {
-        Text("Statistiques", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Statistiques", fontSize = 34.sp, fontWeight = FontWeight.Light)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Semaine", "Mois", "Année").forEachIndexed { k, n -> Chip(n, tab == k, Modifier.weight(1f)) { tab = k } }
         }
@@ -268,17 +276,27 @@ fun Stats() {
 }
 
 @Composable
-fun Settings(mode: Int, onMode: (Int) -> Unit) {
+fun Settings(prefs: Prefs) {
     var sound by remember { mutableStateOf(true) }
     var haptics by remember { mutableStateOf(true) }
     var reduce by remember { mutableStateOf(false) }
     Screen {
-        Text("Paramètres", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Réglages", fontSize = 34.sp, fontWeight = FontWeight.Light)
         Glass {
-            Text("Apparence", fontWeight = FontWeight.SemiBold)
+            Text("Ton prénom", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(prefs.name, { prefs.name = it; prefs.save() }, Modifier.fillMaxWidth(), singleLine = true)
+        }
+        Glass {
+            Text("Ta couleur", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(14.dp))
+            AccentPicker(prefs.accent) { prefs.accent = it; Violet = accents[it]; prefs.save() }
+        }
+        Glass {
+            Text("Thème", fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Auto", "Clair", "Sombre").forEachIndexed { k, n -> Chip(n, mode == k, Modifier.weight(1f)) { onMode(k) } }
+                listOf("Auto", "Clair", "Sombre").forEachIndexed { k, n -> Chip(n, prefs.mode == k, Modifier.weight(1f)) { prefs.mode = k; prefs.save() } }
             }
         }
         Glass {
@@ -286,10 +304,7 @@ fun Settings(mode: Int, onMode: (Int) -> Unit) {
             SwitchRow("Vibrations", haptics) { haptics = it }
             SwitchRow("Réduire les animations", reduce) { reduce = it }
         }
-        Glass {
-            Text("RoutineFlow", fontWeight = FontWeight.SemiBold)
-            Text("Version 1.0.0 · Gratuit, open source, hors ligne", fontSize = 12.sp, modifier = Modifier.alpha(.6f))
-        }
+        Text("RoutineFlow 1.0 · gratuit, open source, hors ligne", fontSize = 12.sp, modifier = Modifier.alpha(.5f).fillMaxWidth(), textAlign = TextAlign.Center)
     }
 }
 

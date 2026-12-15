@@ -30,10 +30,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val prefs = Prefs(this)
+        Violet = accents[prefs.accent]
         setContent {
-            var mode by rememberSaveable { mutableIntStateOf(0) } // 0 auto, 1 clair, 2 sombre
-            val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-            RoutineFlowTheme(dark) { AppRoot(mode) { mode = it } }
+            val dark = when (prefs.mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+            RoutineFlowTheme(dark) { AppRoot(prefs) }
         }
     }
 }
@@ -41,8 +42,9 @@ class MainActivity : ComponentActivity() {
 private data class NavTab(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
-fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
+fun AppRoot(prefs: Prefs) {
     val nav = rememberNavController()
+    val start = remember { if (prefs.name.isBlank()) "welcome" else "home" }
     val tabs = listOf(
         NavTab("home", "Accueil", Icons.Rounded.Home), NavTab("calendar", "Calendrier", Icons.Rounded.CalendarMonth),
         NavTab("stats", "Stats", Icons.Rounded.BarChart), NavTab("settings", "Réglages", Icons.Rounded.Settings)
@@ -55,16 +57,17 @@ fun AppRoot(mode: Int, onMode: (Int) -> Unit) {
             }
         }) { pad ->
             NavHost(
-                nav, "home", Modifier.padding(pad),
+                nav, start, Modifier.padding(pad),
                 enterTransition = { fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 10 } },
                 exitTransition = { fadeOut(tween(200)) },
                 popEnterTransition = { fadeIn(tween(300)) },
                 popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(300)) { it / 10 } }
             ) {
-                composable("home") { Home(nav) }
+                composable("welcome") { Welcome(prefs) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
+                composable("home") { Home(nav, prefs.name) }
                 composable("calendar") { Calendar() }
                 composable("stats") { Stats() }
-                composable("settings") { Settings(mode, onMode) }
+                composable("settings") { Settings(prefs) }
                 composable("checklist") { Checklist(nav) }
                 composable("guided") { Guided(nav) }
                 composable("create") { Create(nav) }

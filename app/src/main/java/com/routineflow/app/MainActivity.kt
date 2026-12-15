@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Store.init(this)
         val prefs = Prefs(this)
         Violet = accents[prefs.accent]
         setContent {
@@ -71,6 +72,8 @@ fun AppRoot(prefs: Prefs) {
                 composable("checklist") { Checklist(nav) }
                 composable("guided") { Guided(nav) }
                 composable("create") { Create(nav) }
+                composable("focus") { Focus(nav) }
+                composable("run/{i}") { e -> RunRoutine(nav, e.arguments?.getString("i")?.toIntOrNull() ?: 0) }
                 composable("editor/{cat}") { e -> Editor(nav, e.arguments?.getString("cat") ?: "Autres") }
             }
         }

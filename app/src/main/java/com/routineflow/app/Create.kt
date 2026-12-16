@@ -27,6 +27,7 @@ class Routine(val name: String, val icon: String, val blocks: List<Block>)
 object Store {
     val routines = mutableStateListOf<Routine>()
     val history = mutableStateMapOf<String, Int>() // date -> tâches terminées
+    val runs = mutableStateMapOf<String, Int>() // date -> routines terminées
     var water by mutableIntStateOf(0)
     var mood by mutableIntStateOf(-1)
     private var sp: SharedPreferences? = null
@@ -48,6 +49,8 @@ object Store {
             }
             val h = JSONObject(p.getString("history", "{}"))
             h.keys().forEach { history[it] = h.getInt(it) }
+            val rr = JSONObject(p.getString("runs", "{}"))
+            rr.keys().forEach { runs[it] = rr.getInt(it) }
         } catch (e: Exception) { }
         if (p.getString("day", "") == today()) { water = p.getInt("water", 0); mood = p.getInt("mood", -1) }
     }
@@ -60,8 +63,15 @@ object Store {
             r.blocks.forEach { b.put(JSONArray().put(it.type).put(it.icon).put(it.title)) }
             arr.put(JSONObject().put("n", r.name).put("i", r.icon).put("b", b))
         }
-        p.edit().putString("routines", arr.toString()).putString("history", JSONObject(history.toMap()).toString())
+        p.edit().putString("routines", arr.toString()).putString("history", JSONObject(history.toMap()).toString()).putString("runs", JSONObject(runs.toMap()).toString())
             .putString("day", today()).putInt("water", water).putInt("mood", mood).apply()
+    }
+
+    fun record(count: Int) {
+        val d = today()
+        history[d] = (history[d] ?: 0) + count
+        runs[d] = (runs[d] ?: 0) + 1
+        save()
     }
 
     fun streak(): Int {
@@ -72,7 +82,7 @@ object Store {
         return n
     }
 
-    fun reset() { routines.clear(); history.clear(); water = 0; mood = -1; save() }
+    fun reset() { routines.clear(); history.clear(); runs.clear(); water = 0; mood = -1; save() }
 }
 
 val categories = listOf(

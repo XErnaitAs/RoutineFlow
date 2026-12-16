@@ -28,8 +28,9 @@ class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("routineflow", Context.MODE_PRIVATE)
     var name by mutableStateOf(sp.getString("name", "") ?: "")
     var accent by mutableIntStateOf(sp.getInt("accent", 0))
+    var goal by mutableIntStateOf(sp.getInt("goal", 3))
     var mode by mutableIntStateOf(sp.getInt("mode", 0)) // 0 auto, 1 clair, 2 sombre
-    fun save() { sp.edit().putString("name", name).putInt("accent", accent).putInt("mode", mode).apply() }
+    fun save() { sp.edit().putString("name", name).putInt("accent", accent).putInt("mode", mode).putInt("goal", goal).apply() }
 }
 
 @Composable

@@ -38,10 +38,11 @@ val skincare = listOf(
 )
 
 @Composable
-fun Home(nav: NavController, name: String) {
+fun Home(nav: NavController, name: String, goal: Int) {
     val done = skincare.count { it.done }
-    val left = skincare.size - done
-    val p = done / skincare.size.toFloat()
+    val today = Store.history[Store.today()] ?: 0
+    val left = (goal - today).coerceAtLeast(0)
+    val p = (today / goal.toFloat()).coerceIn(0f, 1f)
     val pct by animateIntAsState((p * 100).toInt(), tween(900), label = "pct")
     val hello = if (LocalTime.now().hour < 18) "Bonjour" else "Bonsoir"
     val phrase = phrases[LocalDate.now().dayOfWeek.value - 1]
@@ -69,9 +70,9 @@ fun Home(nav: NavController, name: String) {
             Glass(onClick = { nav.navigate("checklist") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Ta progression", modifier = Modifier.alpha(.88f))
+                        Text("Objectif du jour", modifier = Modifier.alpha(.88f))
                         Text("$pct%", fontSize = 48.sp, fontWeight = FontWeight.Light)
-                        Text(if (left == 0) "Tout est fait 🎉" else "$left à faire", modifier = Modifier.alpha(.88f))
+                        Text(if (left == 0) "Objectif atteint 🎉" else "$today sur $goal tâches", modifier = Modifier.alpha(.88f))
                     }
                     Ring(p, 104.dp)
                 }
@@ -98,6 +99,7 @@ fun Home(nav: NavController, name: String) {
         rows.forEachIndexed { i, (t, click) ->
             Appear(8 + i) { RoutineRow(t.first, t.second, t.third, click) }
         }
+        if (Store.routines.isEmpty()) Appear(8 + rows.size) { Text("Crée ta première routine avec un modèle prêt à l'emploi 👇", fontSize = 13.sp, modifier = Modifier.alpha(.88f)) }
         Appear(9 + rows.size) { GradientButton("＋  Nouvelle routine") { nav.navigate("create") } }
         Spacer(Modifier.height(8.dp))
     }
@@ -154,7 +156,12 @@ fun Checklist(nav: NavController) {
                 }
             }
         }
-        GradientButton("Terminer la routine", listOf(Color(0xFFB9A8F5), Pink)) { nav.popBackStack() }
+        GradientButton("Terminer la routine", listOf(Color(0xFFB9A8F5), Pink)) {
+            val c = skincare.count { it.done }
+            if (c > 0) Store.record(c)
+            skincare.forEach { it.done = false }
+            nav.popBackStack()
+        }
     }
 }
 
@@ -252,123 +259,6 @@ fun Calendar() {
     }
 }
 
-class StatSet(val bars: List<Int>, val labels: List<String>, val rate: Int, val trend: Int, val routines: String, val tasks: String, val time: String)
-
-val statSets = listOf(
-    StatSet(listOf(40, 55, 90, 60, 95, 45, 85), listOf("L", "M", "M", "J", "V", "S", "D"), 87, 12, "5", "32", "4h20"),
-    StatSet(listOf(70, 82, 65, 90, 78), listOf("S1", "S2", "S3", "S4", "S5"), 79, 5, "21", "134", "17h"),
-    StatSet(listOf(50, 60, 70, 65, 80, 75, 85, 90, 70, 78, 82, 88), listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"), 84, 9, "240", "1580", "96h")
-)
-val cats = listOf("🧴 Skincare" to 82, "🏋️ Sport" to 68, "🏠 Ménage" to 54, "🪷 Bien-être" to 91)
-
-@Composable
-fun CatBar(label: String, pct: Int) {
-    val f by animateFloatAsState(pct / 100f, tween(800), label = "cat")
-    Column {
-        Row { Text(label, Modifier.weight(1f)); Text("$pct%", fontWeight = FontWeight.SemiBold) }
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(.12f))) {
-            Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(Violet, Cyan))))
-        }
-    }
-}
-
-@Composable
-fun Stats() {
-    var tab by remember { mutableIntStateOf(0) }
-    var sel by remember { mutableIntStateOf(-1) }
-    val s = statSets[tab]
-    val best = s.bars.indexOf(s.bars.max())
-    val cur = if (sel in s.bars.indices) sel else best
-    val pct by animateIntAsState(s.rate, tween(800), label = "pct")
-    Screen {
-        Appear(0) {
-            Column {
-                Text("Statistiques", fontSize = 34.sp, fontWeight = FontWeight.Light)
-                Text("Ta progression en un coup d'œil", modifier = Modifier.alpha(.78f))
-            }
-        }
-        Appear(1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Semaine", "Mois", "Année").forEachIndexed { k, n -> Chip(n, tab == k, Modifier.weight(1f)) { tab = k; sel = -1 } }
-            }
-        }
-        Appear(2) {
-            Glass {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Taux de réussite", modifier = Modifier.alpha(.78f))
-                        Text("$pct%", fontSize = 48.sp, fontWeight = FontWeight.Light)
-                        Text("▲ +${s.trend}% vs période précédente", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Ring(s.rate / 100f, 110.dp, 12.dp)
-                }
-            }
-        }
-        Appear(3) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(Triple("🔁", "Routines", s.routines), Triple("✅", "Tâches", s.tasks), Triple("⏱️", "Temps", s.time)).forEach { (i, l, v) ->
-                    Glass(Modifier.weight(1f)) {
-                        Text(i, fontSize = 20.sp)
-                        Text(v, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                        Text(l, fontSize = 12.sp, modifier = Modifier.alpha(.78f))
-                    }
-                }
-            }
-        }
-        Appear(4) {
-            Glass {
-                Text("Activité", fontWeight = FontWeight.SemiBold)
-                Text("${s.labels[cur]} · ${s.bars[cur]}%" + if (cur == best) " · meilleur" else "", fontSize = 13.sp, modifier = Modifier.alpha(.78f))
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    s.bars.forEachIndexed { k, v ->
-                        val h by animateFloatAsState(v / 100f, spring(0.7f, 120f), label = "bar")
-                        val on = k == cur
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().press { sel = k },
-                            verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(if (on) "$v" else "", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            Box(
-                                Modifier.fillMaxWidth(.65f).fillMaxHeight(h * .72f).clip(RoundedCornerShape(10.dp))
-                                    .background(Brush.verticalGradient(if (on) listOf(Cyan, Violet) else listOf(Cyan.copy(.35f), Violet.copy(.35f))))
-                            )
-                            Text(s.labels[k], fontSize = 11.sp, modifier = Modifier.alpha(.85f))
-                        }
-                    }
-                }
-            }
-        }
-        Appear(5) {
-            Glass {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🔥", fontSize = 34.sp)
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text("${Store.streak()} jours d'affilée", fontWeight = FontWeight.SemiBold)
-                        Text("Les 7 derniers jours", fontSize = 12.sp, modifier = Modifier.alpha(.78f))
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            (6 downTo 0).map { d -> (Store.history[LocalDate.now().minusDays(d.toLong()).toString()] ?: 0) > 0 }.forEach { on ->
-                                Box(Modifier.size(12.dp).clip(CircleShape).background(if (on) Cyan else MaterialTheme.colorScheme.onBackground.copy(.15f)))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Appear(6) {
-            Glass {
-                Text("Par catégorie", fontWeight = FontWeight.SemiBold)
-                cats.forEach { (n, p) -> Spacer(Modifier.height(14.dp)); CatBar(n, p) }
-            }
-        }
-        Appear(7) { Badges() }
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
 @Composable
 fun Settings(prefs: Prefs) {
     var sound by remember { mutableStateOf(true) }
@@ -387,6 +277,15 @@ fun Settings(prefs: Prefs) {
             Text("Ta couleur", fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(14.dp))
             AccentPicker(prefs.accent) { prefs.accent = it; Violet = accents[it]; prefs.save() }
+        }
+        Glass {
+            Text("Objectif du jour", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Chip("−", false) { if (prefs.goal > 1) { prefs.goal = prefs.goal - 1; prefs.save() } }
+                Text("${prefs.goal} tâches", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Chip("+", false) { if (prefs.goal < 30) { prefs.goal = prefs.goal + 1; prefs.save() } }
+            }
         }
         Glass {
             Text("Thème", fontWeight = FontWeight.Medium)

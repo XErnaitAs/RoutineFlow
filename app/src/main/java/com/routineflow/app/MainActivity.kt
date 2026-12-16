@@ -65,7 +65,7 @@ fun AppRoot(prefs: Prefs) {
                 popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(300)) { it / 10 } }
             ) {
                 composable("welcome") { Welcome(prefs) { nav.navigate("home") { popUpTo("welcome") { inclusive = true } } } }
-                composable("home") { Home(nav, prefs.name) }
+                composable("home") { Home(nav, prefs.name, prefs.goal) }
                 composable("calendar") { Calendar() }
                 composable("stats") { Stats() }
                 composable("settings") { Settings(prefs) }

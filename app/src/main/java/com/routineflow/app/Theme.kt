@@ -53,7 +53,7 @@ fun Modifier.press(onClick: () -> Unit): Modifier = composed {
 @Composable
 fun Appear(index: Int, content: @Composable () -> Unit) {
     var show by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(index * 70L); show = true }
+    LaunchedEffect(Unit) { delay(if (Fx.reduce) 0L else index * 70L); show = true }
     AnimatedVisibility(show, enter = fadeIn(tween(450)) + slideInVertically(tween(450)) { it / 6 }) { content() }
 }
 
@@ -61,6 +61,7 @@ fun Appear(index: Int, content: @Composable () -> Unit) {
 @Composable
 fun AppBackground(content: @Composable BoxScope.() -> Unit) {
     val d = isDark()
+    val pal = if (Fx.bg == 0) Triple(Violet, Cyan, Pink) else Fx.palettes[Fx.bg]
     val base = if (d) listOf(Color(0xFF070B24), Color(0xFF141A4A)) else listOf(Color(0xFFF7F3FF), Color(0xFFE6E0FA))
     val t = rememberInfiniteTransition(label = "bg")
     val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
@@ -70,11 +71,12 @@ fun AppBackground(content: @Composable BoxScope.() -> Unit) {
             val w = size.width; val h = size.height
             fun blob(c: Color, x: Float, y: Float, r: Float) =
                 drawCircle(Brush.radialGradient(listOf(c, Color.Transparent), Offset(x, y), r), r, Offset(x, y))
-            blob(Violet.copy(if (d) .5f else .45f), w * (.1f + .6f * a), h * (.15f + .1f * b), w * .8f)
-            blob(Cyan.copy(if (d) .28f else .35f), w * (.9f - .5f * b), h * (.55f + .1f * a), w * .7f)
-            blob(Pink.copy(if (d) .25f else .5f), w * (.2f + .4f * b), h * (.9f - .15f * a), w * .75f)
+            blob(pal.first.copy(if (d) .5f else .45f), w * (.1f + .6f * a), h * (.15f + .1f * b), w * .8f)
+            blob(pal.second.copy(if (d) .28f else .35f), w * (.9f - .5f * b), h * (.55f + .1f * a), w * .7f)
+            blob(pal.third.copy(if (d) .25f else .5f), w * (.2f + .4f * b), h * (.9f - .15f * a), w * .75f)
         }
         content()
+        Confetti(Fx.confetti)
     }
 }
 

@@ -3,6 +3,8 @@ package com.routineflow.app
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 @Composable
 fun Pill(text: String) {
@@ -67,6 +71,8 @@ fun MoodCard() {
                 )
             }
         }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(Store.note, { Store.note = it; Store.save() }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Une pensée du jour…") })
     }
 }
 
@@ -99,6 +105,7 @@ fun Badges() {
 fun RunRoutine(nav: NavController, idx: Int) {
     val r = Store.routines.getOrNull(idx) ?: return
     val haptic = LocalHapticFeedback.current
+    val ctx = LocalContext.current
     val done = remember { mutableStateListOf<Boolean>().apply { repeat(r.blocks.size) { add(false) } } }
     var confirm by remember { mutableStateOf(false) }
     val count = done.count { it }
@@ -117,7 +124,7 @@ fun RunRoutine(nav: NavController, idx: Int) {
         if (total == 0) Text("Cette routine est vide. Supprime-la puis recrée-la avec des blocs.", modifier = Modifier.alpha(.78f))
         r.blocks.forEachIndexed { i, b ->
             val bg by animateColorAsState(if (done[i]) Color(0xFF4ADE80) else Color.Transparent, label = "c")
-            Glass(onClick = { done[i] = !done[i]; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
+            Glass(onClick = { done[i] = !done[i]; Fx.tap(haptic) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(.12f)).background(bg),
@@ -134,10 +141,11 @@ fun RunRoutine(nav: NavController, idx: Int) {
         if (total > 0 && count == total) Text("🎉 Bravo, routine terminée !", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         GradientButton("Terminer la routine", listOf(Color(0xFFB9A8F5), Pink)) {
             if (count > 0) Store.record(count)
+            if (total > 0 && count == total) Fx.confetti++
             nav.popBackStack()
         }
         Chip(if (confirm) "Confirmer la suppression ?" else "Supprimer cette routine", confirm, Modifier.fillMaxWidth()) {
-            if (confirm) { Store.routines.removeAt(idx); Store.save(); nav.popBackStack() } else confirm = true
+            if (confirm) { Store.routines.removeAt(idx); Store.save(); Reminders.scheduleAll(ctx); nav.popBackStack() } else confirm = true
         }
     }
 }
@@ -178,4 +186,42 @@ fun exportRoutines(ctx: Context) {
     }
     val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, sb.toString()) }
     ctx.startActivity(Intent.createChooser(i, "Exporter mes routines"))
+}
+
+@Composable
+fun ChallengeCard(emoji: String, title: String, value: Int, target: Int) {
+    val ok = value >= target
+    val f by animateFloatAsState(value.coerceAtMost(target) / target.toFloat(), tween(800), label = "ch")
+    Glass {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(emoji, fontSize = 28.sp); Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(if (ok) "Relevé ✓" else "$value / $target", fontSize = 12.sp, modifier = Modifier.alpha(.88f))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = if (ok) Color(0xFF4ADE80) else Cyan, trackColor = MaterialTheme.colorScheme.onBackground.copy(.12f))
+    }
+}
+
+@Composable
+fun Challenges(nav: NavController) {
+    val today = LocalDate.now()
+    fun c(d: Int) = Store.history[today.minusDays(d.toLong()).toString()] ?: 0
+    val week = (0..6).sumOf { c(it) }
+    val active = (0..6).count { c(it) > 0 }
+    val month = (0..29).count { c(it) > 0 }
+    val list = listOf(
+        Triple("🌱", "Créer 3 routines", Store.routines.size to 3),
+        Triple("🎯", "20 tâches en 7 jours", week to 20),
+        Triple("📅", "5 jours actifs cette semaine", active to 5),
+        Triple("🔥", "Série de 7 jours", Store.streak() to 7),
+        Triple("🏅", "20 jours actifs ce mois-ci", month to 20)
+    )
+    Screen {
+        Header("Défis", nav)
+        Text("Relève-les pour avancer pas à pas ✨", Modifier.fillMaxWidth().alpha(.88f), textAlign = TextAlign.Center)
+        list.forEachIndexed { i, (e, t, v) -> Appear(i) { ChallengeCard(e, t, v.first, v.second) } }
+    }
 }

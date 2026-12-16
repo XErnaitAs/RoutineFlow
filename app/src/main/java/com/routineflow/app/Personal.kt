@@ -29,8 +29,12 @@ class Prefs(ctx: Context) {
     var name by mutableStateOf(sp.getString("name", "") ?: "")
     var accent by mutableIntStateOf(sp.getInt("accent", 0))
     var goal by mutableIntStateOf(sp.getInt("goal", 3))
+    var sound by mutableStateOf(sp.getBoolean("sound", true))
+    var haptics by mutableStateOf(sp.getBoolean("haptics", true))
+    var reduce by mutableStateOf(sp.getBoolean("reduce", false))
+    var bg by mutableIntStateOf(sp.getInt("bg", 0))
     var mode by mutableIntStateOf(sp.getInt("mode", 0)) // 0 auto, 1 clair, 2 sombre
-    fun save() { sp.edit().putString("name", name).putInt("accent", accent).putInt("mode", mode).putInt("goal", goal).apply() }
+    fun save() { sp.edit().putString("name", name).putInt("accent", accent).putInt("mode", mode).putInt("goal", goal).putBoolean("sound", sound).putBoolean("haptics", haptics).putBoolean("reduce", reduce).putInt("bg", bg).apply() }
 }
 
 @Composable

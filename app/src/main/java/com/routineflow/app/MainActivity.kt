@@ -1,5 +1,7 @@
 package com.routineflow.app
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,6 +35,11 @@ class MainActivity : ComponentActivity() {
         Store.init(this)
         val prefs = Prefs(this)
         Violet = accents[prefs.accent]
+        Fx.sound = prefs.sound; Fx.haptics = prefs.haptics; Fx.reduce = prefs.reduce; Fx.bg = prefs.bg
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        }
+        Reminders.scheduleAll(this)
         setContent {
             val dark = when (prefs.mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
             RoutineFlowTheme(dark) { AppRoot(prefs) }
@@ -73,6 +80,7 @@ fun AppRoot(prefs: Prefs) {
                 composable("guided") { Guided(nav) }
                 composable("create") { Create(nav) }
                 composable("focus") { Focus(nav) }
+                composable("challenges") { Challenges(nav) }
                 composable("run/{i}") { e -> RunRoutine(nav, e.arguments?.getString("i")?.toIntOrNull() ?: 0) }
                 composable("editor/{cat}") { e -> Editor(nav, e.arguments?.getString("cat") ?: "Autres") }
             }

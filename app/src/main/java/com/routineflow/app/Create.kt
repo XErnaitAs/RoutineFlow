@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,7 +22,10 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 class Block(val type: String, val icon: String, t: String = type) { var title by mutableStateOf(t) }
-class Routine(val name: String, val icon: String, val blocks: List<Block>)
+class Routine(
+    val name: String, val icon: String, val blocks: List<Block>,
+    val days: Set<Int> = (1..7).toSet(), val hour: Int = -1, val minute: Int = 0
+)
 
 /** Données de l'app, enregistrées sur le téléphone (SharedPreferences + JSON). */
 object Store {
@@ -30,6 +34,8 @@ object Store {
     val runs = mutableStateMapOf<String, Int>() // date -> routines terminées
     var water by mutableIntStateOf(0)
     var mood by mutableIntStateOf(-1)
+    var note by mutableStateOf("")
+    private var app: Context? = null
     private var sp: SharedPreferences? = null
 
     fun today(): String = LocalDate.now().toString()
@@ -38,21 +44,24 @@ object Store {
         if (sp != null) return
         val p = ctx.getSharedPreferences("routineflow_data", Context.MODE_PRIVATE)
         sp = p
+        app = ctx.applicationContext
         try {
             val arr = JSONArray(p.getString("routines", "[]"))
             for (k in 0 until arr.length()) {
                 val o = arr.getJSONObject(k)
                 val b = o.getJSONArray("b")
+                val dArr = o.optJSONArray("d")
+                val days = if (dArr == null) (1..7).toSet() else (0 until dArr.length()).map { dArr.getInt(it) }.toSet()
                 routines.add(Routine(o.getString("n"), o.getString("i"), List(b.length()) { j ->
                     val x = b.getJSONArray(j); Block(x.getString(0), x.getString(1), x.getString(2))
-                }))
+                }, days, o.optInt("h", -1), o.optInt("m", 0)))
             }
             val h = JSONObject(p.getString("history", "{}"))
             h.keys().forEach { history[it] = h.getInt(it) }
             val rr = JSONObject(p.getString("runs", "{}"))
             rr.keys().forEach { runs[it] = rr.getInt(it) }
         } catch (e: Exception) { }
-        if (p.getString("day", "") == today()) { water = p.getInt("water", 0); mood = p.getInt("mood", -1) }
+        if (p.getString("day", "") == today()) { water = p.getInt("water", 0); mood = p.getInt("mood", -1); note = p.getString("note", "") ?: "" }
     }
 
     fun save() {
@@ -61,10 +70,11 @@ object Store {
         routines.forEach { r ->
             val b = JSONArray()
             r.blocks.forEach { b.put(JSONArray().put(it.type).put(it.icon).put(it.title)) }
-            arr.put(JSONObject().put("n", r.name).put("i", r.icon).put("b", b))
+            arr.put(JSONObject().put("n", r.name).put("i", r.icon).put("b", b).put("d", JSONArray(r.days.toList())).put("h", r.hour).put("m", r.minute))
         }
         p.edit().putString("routines", arr.toString()).putString("history", JSONObject(history.toMap()).toString()).putString("runs", JSONObject(runs.toMap()).toString())
-            .putString("day", today()).putInt("water", water).putInt("mood", mood).apply()
+            .putString("day", today()).putInt("water", water).putInt("mood", mood).putString("note", note).apply()
+        app?.let { Widget.refresh(it) }
     }
 
     fun record(count: Int) {
@@ -82,7 +92,7 @@ object Store {
         return n
     }
 
-    fun reset() { routines.clear(); history.clear(); runs.clear(); water = 0; mood = -1; save() }
+    fun reset() { routines.clear(); history.clear(); runs.clear(); water = 0; mood = -1; note = ""; save() }
 }
 
 val categories = listOf(
@@ -138,6 +148,11 @@ fun Create(nav: NavController) {
 fun Editor(nav: NavController, cat: String) {
     var name by remember { mutableStateOf("Routine ${cat.lowercase()}") }
     val blocks = remember { mutableStateListOf<Block>() }
+    val ctx = LocalContext.current
+    var days by remember { mutableStateOf((1..7).toSet()) }
+    var remind by remember { mutableStateOf(false) }
+    var hour by remember { mutableIntStateOf(8) }
+    var minute by remember { mutableIntStateOf(0) }
     Screen {
         Header("Éditeur de routine", nav)
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nom") }, singleLine = true)
@@ -160,9 +175,36 @@ fun Editor(nav: NavController, cat: String) {
                 }
             }
         }
+        Glass {
+            Text("Jours prévus", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("L", "M", "M", "J", "V", "S", "D").forEachIndexed { k, n ->
+                    Chip(n, (k + 1) in days, Modifier.weight(1f)) { days = if ((k + 1) in days) days - (k + 1) else days + (k + 1) }
+                }
+            }
+        }
+        Glass {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🔔 Rappel", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Switch(remind, { remind = it })
+            }
+            if (remind) {
+                Spacer(Modifier.height(10.dp))
+                Text("%02d:%02d".format(hour, minute), fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("h −", false, Modifier.weight(1f)) { hour = (hour + 23) % 24 }
+                    Chip("h +", false, Modifier.weight(1f)) { hour = (hour + 1) % 24 }
+                    Chip("min −", false, Modifier.weight(1f)) { minute = (minute + 55) % 60 }
+                    Chip("min +", false, Modifier.weight(1f)) { minute = (minute + 5) % 60 }
+                }
+            }
+        }
         GradientButton("Enregistrer la routine") {
-            Store.routines.add(Routine(name.ifBlank { "Routine" }, categories.first { it.second == cat }.first, blocks.toList()))
+            Store.routines.add(Routine(name.ifBlank { "Routine" }, categories.first { it.second == cat }.first, blocks.toList(), days.ifEmpty { (1..7).toSet() }, if (remind) hour else -1, minute))
             Store.save()
+            Reminders.scheduleAll(ctx)
             nav.navigate("home") { popUpTo("home") }
         }
     }

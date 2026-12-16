@@ -81,13 +81,14 @@ fun Home(nav: NavController, name: String, goal: Int) {
         Appear(4) { WaterCard() }
         Appear(5) { MoodCard() }
         Appear(6) {
-            Glass(onClick = { nav.navigate("focus") }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("⏱️", fontSize = 30.sp); Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text("Mode focus", fontWeight = FontWeight.SemiBold)
-                        Text("Minuteur de concentration", fontSize = 12.sp, modifier = Modifier.alpha(.78f))
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Glass(Modifier.weight(1f), onClick = { nav.navigate("focus") }) {
+                    Text("⏱️", fontSize = 28.sp); Text("Focus", fontWeight = FontWeight.SemiBold)
+                    Text("Minuteur", fontSize = 12.sp, modifier = Modifier.alpha(.88f))
+                }
+                Glass(Modifier.weight(1f), onClick = { nav.navigate("challenges") }) {
+                    Text("🏅", fontSize = 28.sp); Text("Défis", fontWeight = FontWeight.SemiBold)
+                    Text("Relève-les", fontSize = 12.sp, modifier = Modifier.alpha(.88f))
                 }
             }
         }
@@ -95,7 +96,9 @@ fun Home(nav: NavController, name: String, goal: Int) {
         val rows = listOf(
             Triple("🌙", "Skincare du soir", "$done sur ${skincare.size}") to { nav.navigate("checklist") },
             Triple("🧴", "Skincare guidé", "avec minuteur") to { nav.navigate("guided") }
-        ) + Store.routines.mapIndexed { i, r -> Triple(r.icon, r.name, "${r.blocks.size} tâches") to { nav.navigate("run/$i") } }
+        ) + Store.routines.withIndex().filter { LocalDate.now().dayOfWeek.value in it.value.days }.map { (i, r) ->
+            Triple(r.icon, r.name, (if (r.hour >= 0) "%02d:%02d · ".format(r.hour, r.minute) else "") + "${r.blocks.size} tâches") to { nav.navigate("run/$i") }
+        }
         rows.forEachIndexed { i, (t, click) ->
             Appear(8 + i) { RoutineRow(t.first, t.second, t.third, click) }
         }
@@ -140,7 +143,7 @@ fun Checklist(nav: NavController) {
             val bg by animateColorAsState(if (t.done) Color(0xFF4ADE80) else Color.Transparent, label = "c")
             val a by animateFloatAsState(if (t.done) .5f else 1f, label = "a")
             Appear(i) {
-                Glass(onClick = { t.done = !t.done; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
+                Glass(onClick = { t.done = !t.done; Fx.tap(haptic) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(30.dp).clip(CircleShape).background(bg).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
                             androidx.compose.animation.AnimatedVisibility(t.done, enter = scaleIn(spring(0.4f)) + fadeIn()) {
@@ -159,6 +162,7 @@ fun Checklist(nav: NavController) {
         GradientButton("Terminer la routine", listOf(Color(0xFFB9A8F5), Pink)) {
             val c = skincare.count { it.done }
             if (c > 0) Store.record(c)
+            if (c == skincare.size) Fx.confetti++
             skincare.forEach { it.done = false }
             nav.popBackStack()
         }
@@ -176,7 +180,7 @@ fun Guided(nav: NavController) {
         while (running && left > 0) { delay(1000); left-- }
         if (running && left == 0) {
             skincare[i].done = true
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            Fx.tap(haptic)
             if (i < skincare.lastIndex) { i++; left = skincare[i].min * 60 } else running = false
         }
     }
@@ -251,9 +255,16 @@ fun Calendar() {
             }
         }
         Crossfade(sel, label = "list") { d ->
+            val dw = ym.atDay(d).dayOfWeek.value
+            val dayRoutines = Store.routines.filter { dw in it.days }
+            val n = Store.history[ym.atDay(d).toString()] ?: 0
             Glass {
                 Text("Routines du $d", fontWeight = FontWeight.SemiBold)
-                Text("🏋️ Sport", Modifier.padding(top = 10.dp)); Text("🌙 Skincare du soir", Modifier.padding(top = 8.dp)); Text("🏠 Ménage", Modifier.padding(top = 8.dp))
+                if (n > 0) Text("✅ $n tâches terminées", Modifier.padding(top = 8.dp))
+                if (dayRoutines.isEmpty()) Text("Aucune routine prévue ce jour.", Modifier.padding(top = 8.dp).alpha(.88f))
+                dayRoutines.forEach { r ->
+                    Text("${r.icon} ${r.name}" + (if (r.hour >= 0) " · %02d:%02d".format(r.hour, r.minute) else ""), Modifier.padding(top = 8.dp))
+                }
             }
         }
     }
@@ -261,9 +272,6 @@ fun Calendar() {
 
 @Composable
 fun Settings(prefs: Prefs) {
-    var sound by remember { mutableStateOf(true) }
-    var haptics by remember { mutableStateOf(true) }
-    var reduce by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     Screen {
@@ -288,6 +296,15 @@ fun Settings(prefs: Prefs) {
             }
         }
         Glass {
+            Text("Fond", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(12.dp))
+            listOf(listOf(0, 1), listOf(2, 3)).forEach { pair ->
+                Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { k -> Chip(Fx.names[k], prefs.bg == k, Modifier.weight(1f)) { prefs.bg = k; Fx.bg = k; prefs.save() } }
+                }
+            }
+        }
+        Glass {
             Text("Thème", fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,9 +312,9 @@ fun Settings(prefs: Prefs) {
             }
         }
         Glass {
-            SwitchRow("Sons", sound) { sound = it }
-            SwitchRow("Vibrations", haptics) { haptics = it }
-            SwitchRow("Réduire les animations", reduce) { reduce = it }
+            SwitchRow("Sons", prefs.sound) { prefs.sound = it; Fx.sound = it; prefs.save() }
+            SwitchRow("Vibrations", prefs.haptics) { prefs.haptics = it; Fx.haptics = it; prefs.save() }
+            SwitchRow("Réduire les animations", prefs.reduce) { prefs.reduce = it; Fx.reduce = it; prefs.save() }
         }
         Glass {
             Text("Mes données", fontWeight = FontWeight.Medium)

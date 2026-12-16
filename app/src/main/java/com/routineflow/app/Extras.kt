@@ -133,7 +133,7 @@ fun RunRoutine(nav: NavController, idx: Int) {
         }
         if (total > 0 && count == total) Text("🎉 Bravo, routine terminée !", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         GradientButton("Terminer la routine", listOf(Color(0xFFB9A8F5), Pink)) {
-            if (count > 0) { val d = Store.today(); Store.history[d] = (Store.history[d] ?: 0) + count; Store.save() }
+            if (count > 0) Store.record(count)
             nav.popBackStack()
         }
         Chip(if (confirm) "Confirmer la suppression ?" else "Supprimer cette routine", confirm, Modifier.fillMaxWidth()) {
